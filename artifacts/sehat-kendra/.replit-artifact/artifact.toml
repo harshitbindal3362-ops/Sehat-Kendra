@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "SehatKendra"
+version = "1.0.0"
+id = "artifacts/sehat-kendra"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18543
+
+[services.development]
+run = "pnpm --filter @workspace/sehat-kendra run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/sehat-kendra", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/sehat-kendra/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18543"
+BASE_PATH = "/"
