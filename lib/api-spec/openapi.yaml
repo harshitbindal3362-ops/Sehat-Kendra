@@ -3,13 +3,37 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: SehatKendra API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Staff login
+  - name: facilities
+    description: Health facility directory and overview
+  - name: staff
+    description: Facility staff / roster
+  - name: medicines
+    description: Medicine catalog
+  - name: stock
+    description: Medicine stock ledger and forecasting
+  - name: footfall
+    description: Patient footfall tally
+  - name: beds
+    description: Ward and bed availability
+  - name: attendance
+    description: Doctor / staff attendance
+  - name: diagnostics
+    description: Diagnostic test availability audit
+  - name: alerts
+    description: Facility alerts
+  - name: redistribution
+    description: Cross-facility stock redistribution suggestions
+  - name: overview
+    description: District admin overview
 paths:
   /healthz:
     get:
@@ -24,7 +48,611 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Log in with a phone number (pre-seeded staff mapping)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Staff"
+        "404":
+          description: No staff found for this phone number
+
+  /facilities:
+    get:
+      operationId: listFacilities
+      tags: [facilities]
+      summary: List all facilities
+      responses:
+        "200":
+          description: List of facilities
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Facility"
+
+  /facilities/{id}:
+    get:
+      operationId: getFacility
+      tags: [facilities]
+      summary: Get a facility
+      parameters:
+        - $ref: "#/components/parameters/FacilityId"
+      responses:
+        "200":
+          description: Facility
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Facility"
+        "404":
+          description: Not found
+
+  /facilities/{id}/overview:
+    get:
+      operationId: getFacilityOverview
+      tags: [facilities]
+      summary: Snapshot for a single facility (health score, today's numbers)
+      parameters:
+        - $ref: "#/components/parameters/FacilityId"
+      responses:
+        "200":
+          description: Facility overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FacilityOverview"
+        "404":
+          description: Not found
+
+  /overview:
+    get:
+      operationId: getDistrictOverview
+      tags: [overview]
+      summary: District-wide KPIs and ranked facility risk list
+      responses:
+        "200":
+          description: District overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DistrictOverview"
+
+  /staff:
+    get:
+      operationId: listStaff
+      tags: [staff]
+      summary: List staff, optionally filtered by facility
+      parameters:
+        - name: facilityId
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of staff
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Staff"
+
+  /medicines:
+    get:
+      operationId: listMedicines
+      tags: [medicines]
+      summary: List the medicine catalog
+      responses:
+        "200":
+          description: List of medicines
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Medicine"
+
+  /facilities/{id}/stock:
+    get:
+      operationId: listFacilityStock
+      tags: [stock]
+      summary: List stock items for a facility
+      parameters:
+        - $ref: "#/components/parameters/FacilityId"
+      responses:
+        "200":
+          description: List of stock items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StockItem"
+
+  /facilities/{id}/stock/{medicineId}/adjust:
+    post:
+      operationId: adjustStock
+      tags: [stock]
+      summary: Adjust stock quantity for a medicine (increment/decrement ledger entry)
+      parameters:
+        - $ref: "#/components/parameters/FacilityId"
+        - name: medicineId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockAdjustmentInput"
+      responses:
+        "200":
+          description: Updated stock item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockItem"
+        "404":
+          description: Not found
+
+  /facilities/{id}/stock/{medicineId}/forecast:
+    get:
+      operationId: getStockForecast
+      tags: [stock]
+      summary: Consumption history and projected usage for a medicine at a facility
+      parameters:
+        - $ref: "#/components/parameters/FacilityId"
+        - name: medicineId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Forecast
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockForecast"
+        "404":
+          description: Not found
+
+  /footfall:
+    get:
+      operationId: getFootfall
+      tags: [footfall]
+      summary: Get footfall tally for a given date (defaults to today)
+      parameters:
+        - name: facilityId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: date
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Footfall entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FootfallEntry"
+
+  /facilities/{id}/footfall/increment:
+    post:
+      operationId: incrementFootfall
+      tags: [footfall]
+      summary: Increment today's tally for one department by one
+      parameters:
+        - $ref: "#/components/parameters/FacilityId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FootfallIncrementInput"
+      responses:
+        "200":
+          description: Updated footfall entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FootfallEntry"
+
+  /facilities/{id}/footfall/lock:
+    post:
+      operationId: lockFootfall
+      tags: [footfall]
+      summary: Confirm and lock today's footfall tally
+      parameters:
+        - $ref: "#/components/parameters/FacilityId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FootfallLockInput"
+      responses:
+        "200":
+          description: Locked footfall entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FootfallEntry"
+
+  /footfall/trend:
+    get:
+      operationId: getFootfallTrend
+      tags: [footfall]
+      summary: Daily footfall totals for the last N days
+      parameters:
+        - name: facilityId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Footfall trend
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FootfallTrendPoint"
+
+  /facilities/{id}/wards:
+    get:
+      operationId: listWards
+      tags: [beds]
+      summary: List wards with beds for a facility
+      parameters:
+        - $ref: "#/components/parameters/FacilityId"
+      responses:
+        "200":
+          description: List of wards with nested beds
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Ward"
+
+  /beds/{id}:
+    patch:
+      operationId: updateBed
+      tags: [beds]
+      summary: Update a bed's status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BedUpdate"
+      responses:
+        "200":
+          description: Updated bed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bed"
+        "404":
+          description: Not found
+
+  /attendance:
+    get:
+      operationId: listAttendance
+      tags: [attendance]
+      summary: Roster vs actual attendance for a given date (defaults to today)
+      parameters:
+        - name: facilityId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: date
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of attendance records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AttendanceRecord"
+
+  /attendance/trend:
+    get:
+      operationId: getAttendanceTrend
+      tags: [attendance]
+      summary: Daily attendance rate for the last N days
+      parameters:
+        - name: facilityId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Attendance trend
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AttendanceTrendPoint"
+
+  /attendance/checkin:
+    post:
+      operationId: checkIn
+      tags: [attendance]
+      summary: Check in a staff member (geofenced)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttendanceCheckInput"
+      responses:
+        "200":
+          description: Attendance record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceRecord"
+
+  /attendance/checkout:
+    post:
+      operationId: checkOut
+      tags: [attendance]
+      summary: Check out a staff member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttendanceCheckInput"
+      responses:
+        "200":
+          description: Attendance record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceRecord"
+        "404":
+          description: No check-in found for today
+
+  /facilities/{id}/diagnostics:
+    get:
+      operationId: listDiagnostics
+      tags: [diagnostics]
+      summary: List diagnostic test availability for a facility
+      parameters:
+        - $ref: "#/components/parameters/FacilityId"
+      responses:
+        "200":
+          description: List of diagnostic tests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DiagnosticTest"
+
+  /diagnostics/{id}:
+    patch:
+      operationId: updateDiagnostic
+      tags: [diagnostics]
+      summary: Update a diagnostic test's availability status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DiagnosticUpdate"
+      responses:
+        "200":
+          description: Updated diagnostic test
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiagnosticTest"
+        "404":
+          description: Not found
+
+  /alerts:
+    get:
+      operationId: listAlerts
+      tags: [alerts]
+      summary: List alerts, optionally filtered by facility or status
+      parameters:
+        - name: facilityId
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of alerts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Alert"
+
+  /alerts/generate:
+    post:
+      operationId: generateAlerts
+      tags: [alerts]
+      summary: Recompute threshold-based alerts (optionally scoped to one facility)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateAlertsInput"
+      responses:
+        "200":
+          description: Alerts created or refreshed by this run
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Alert"
+
+  /alerts/{id}:
+    patch:
+      operationId: updateAlert
+      tags: [alerts]
+      summary: Acknowledge or resolve an alert
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlertUpdate"
+      responses:
+        "200":
+          description: Updated alert
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alert"
+        "404":
+          description: Not found
+
+  /redistribution-suggestions:
+    get:
+      operationId: listRedistributionSuggestions
+      tags: [redistribution]
+      summary: List redistribution suggestions, optionally filtered by status
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of suggestions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RedistributionSuggestion"
+
+  /redistribution-suggestions/generate:
+    post:
+      operationId: generateRedistributionSuggestions
+      tags: [redistribution]
+      summary: Compute new surplus-to-deficit redistribution suggestions across facilities
+      responses:
+        "200":
+          description: Suggestions created by this run
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RedistributionSuggestion"
+
+  /redistribution-suggestions/{id}:
+    patch:
+      operationId: updateRedistributionSuggestion
+      tags: [redistribution]
+      summary: Approve or dismiss a redistribution suggestion
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RedistributionSuggestionUpdate"
+      responses:
+        "200":
+          description: Updated suggestion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RedistributionSuggestion"
+        "404":
+          description: Not found
+
 components:
+  parameters:
+    FacilityId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+
   schemas:
     HealthStatus:
       type: object
@@ -34,3 +662,413 @@ components:
       required:
         - status
 
+    LoginInput:
+      type: object
+      required: [phone]
+      properties:
+        phone:
+          type: string
+
+    Staff:
+      type: object
+      required: [id, name, phone, role, languagePref]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        phone: { type: string }
+        role:
+          type: string
+          enum: [health_worker, medical_officer, district_admin]
+        facilityId: { type: ["integer", "null"] }
+        facilityName: { type: ["string", "null"] }
+        languagePref:
+          type: string
+          enum: [en, hi]
+
+    Facility:
+      type: object
+      required: [id, name, type, district, block, lat, lng]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        type:
+          type: string
+          enum: [PHC, CHC]
+        district: { type: string }
+        block: { type: string }
+        lat: { type: number }
+        lng: { type: number }
+
+    FacilityOverview:
+      type: object
+      required:
+        [
+          facility,
+          healthScore,
+          scoreBreakdown,
+          reasonEn,
+          reasonHi,
+          patientsToday,
+          bedsFree,
+          bedsTotal,
+          activeAlertCount,
+        ]
+      properties:
+        facility:
+          $ref: "#/components/schemas/Facility"
+        healthScore: { type: integer }
+        scoreBreakdown:
+          $ref: "#/components/schemas/HealthScoreBreakdown"
+        reasonEn: { type: string }
+        reasonHi: { type: string }
+        patientsToday: { type: integer }
+        bedsFree: { type: integer }
+        bedsTotal: { type: integer }
+        activeAlertCount: { type: integer }
+
+    HealthScoreBreakdown:
+      type: object
+      required:
+        [
+          stockoutRatio,
+          doctorAbsenceRate,
+          bedOverloadRatio,
+          diagnosticGapRatio,
+          footfallSurgeUnstaffed,
+        ]
+      properties:
+        stockoutRatio: { type: number }
+        doctorAbsenceRate: { type: number }
+        bedOverloadRatio: { type: number }
+        diagnosticGapRatio: { type: number }
+        footfallSurgeUnstaffed: { type: number }
+
+    DistrictOverview:
+      type: object
+      required:
+        [
+          facilitiesAtRiskCount,
+          totalActiveAlerts,
+          avgBedOccupancy,
+          doctorAttendanceRateToday,
+          facilities,
+        ]
+      properties:
+        facilitiesAtRiskCount: { type: integer }
+        totalActiveAlerts: { type: integer }
+        avgBedOccupancy: { type: number }
+        doctorAttendanceRateToday: { type: number }
+        facilities:
+          type: array
+          items:
+            $ref: "#/components/schemas/FacilityRiskSummary"
+
+    FacilityRiskSummary:
+      type: object
+      required: [facility, healthScore, reasonEn, reasonHi, activeAlertCount]
+      properties:
+        facility:
+          $ref: "#/components/schemas/Facility"
+        healthScore: { type: integer }
+        reasonEn: { type: string }
+        reasonHi: { type: string }
+        activeAlertCount: { type: integer }
+
+    Medicine:
+      type: object
+      required: [id, name, unit, category]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        unit: { type: string }
+        category: { type: string }
+
+    StockItem:
+      type: object
+      required:
+        [
+          id,
+          facilityId,
+          medicineId,
+          medicineName,
+          unit,
+          category,
+          currentQty,
+          reorderPoint,
+          daysOfStockLeft,
+          status,
+          lastUpdated,
+        ]
+      properties:
+        id: { type: integer }
+        facilityId: { type: integer }
+        medicineId: { type: integer }
+        medicineName: { type: string }
+        unit: { type: string }
+        category: { type: string }
+        currentQty: { type: integer }
+        reorderPoint: { type: integer }
+        daysOfStockLeft: { type: ["number", "null"] }
+        status:
+          type: string
+          enum: [healthy, at_risk, stockout]
+        lastUpdated:
+          type: string
+          format: date-time
+
+    StockAdjustmentInput:
+      type: object
+      required: [delta, reason, staffId]
+      properties:
+        delta: { type: integer }
+        reason:
+          type: string
+          enum: [received, dispensed, expired, adjusted]
+        staffId: { type: integer }
+
+    StockForecast:
+      type: object
+      required:
+        [
+          medicineId,
+          medicineName,
+          unit,
+          currentQty,
+          history,
+          projectedDailyUse,
+          daysOfStockLeft,
+          forecast,
+        ]
+      properties:
+        medicineId: { type: integer }
+        medicineName: { type: string }
+        unit: { type: string }
+        currentQty: { type: integer }
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/ForecastPoint"
+        projectedDailyUse: { type: number }
+        daysOfStockLeft: { type: ["number", "null"] }
+        forecast:
+          type: array
+          items:
+            $ref: "#/components/schemas/ForecastPoint"
+
+    ForecastPoint:
+      type: object
+      required: [date, qty]
+      properties:
+        date: { type: string }
+        qty: { type: number }
+
+    FootfallEntry:
+      type: object
+      required: [id, facilityId, date, departmentCounts, locked]
+      properties:
+        id: { type: integer }
+        facilityId: { type: integer }
+        date: { type: string }
+        departmentCounts:
+          $ref: "#/components/schemas/DepartmentCounts"
+        locked: { type: boolean }
+
+    DepartmentCounts:
+      type: object
+      required: [opd, emergency, maternity]
+      properties:
+        opd: { type: integer }
+        emergency: { type: integer }
+        maternity: { type: integer }
+
+    FootfallIncrementInput:
+      type: object
+      required: [department]
+      properties:
+        department:
+          type: string
+          enum: [opd, emergency, maternity]
+        date: { type: string }
+
+    FootfallLockInput:
+      type: object
+      properties:
+        date: { type: string }
+
+    FootfallTrendPoint:
+      type: object
+      required: [date, total]
+      properties:
+        date: { type: string }
+        total: { type: integer }
+
+    Ward:
+      type: object
+      required: [id, facilityId, name, beds]
+      properties:
+        id: { type: integer }
+        facilityId: { type: integer }
+        name: { type: string }
+        beds:
+          type: array
+          items:
+            $ref: "#/components/schemas/Bed"
+
+    Bed:
+      type: object
+      required: [id, wardId, label, status]
+      properties:
+        id: { type: integer }
+        wardId: { type: integer }
+        label: { type: string }
+        status:
+          type: string
+          enum: [vacant, occupied, reserved, cleaning]
+
+    BedUpdate:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [vacant, occupied, reserved, cleaning]
+
+    AttendanceRecord:
+      type: object
+      required: [id, facilityId, staffId, staffName, date, rosterExpected]
+      properties:
+        id: { type: integer }
+        facilityId: { type: integer }
+        staffId: { type: integer }
+        staffName: { type: string }
+        date: { type: string }
+        checkInTs: { type: ["string", "null"], format: date-time }
+        checkOutTs: { type: ["string", "null"], format: date-time }
+        rosterExpected: { type: boolean }
+
+    AttendanceTrendPoint:
+      type: object
+      required: [date, attendanceRate]
+      properties:
+        date: { type: string }
+        attendanceRate: { type: number }
+
+    AttendanceCheckInput:
+      type: object
+      required: [staffId, facilityId]
+      properties:
+        staffId: { type: integer }
+        facilityId: { type: integer }
+        lat: { type: ["number", "null"] }
+        lng: { type: ["number", "null"] }
+
+    DiagnosticTest:
+      type: object
+      required: [id, facilityId, name, status, lastAudited]
+      properties:
+        id: { type: integer }
+        facilityId: { type: integer }
+        name: { type: string }
+        status:
+          type: string
+          enum: [available, unavailable, awaiting_technician]
+        lastAudited: { type: string, format: date-time }
+
+    DiagnosticUpdate:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [available, unavailable, awaiting_technician]
+
+    Alert:
+      type: object
+      required:
+        [
+          id,
+          facilityId,
+          facilityName,
+          type,
+          severity,
+          messageEn,
+          messageHi,
+          createdAt,
+          status,
+        ]
+      properties:
+        id: { type: integer }
+        facilityId: { type: integer }
+        facilityName: { type: string }
+        type:
+          type: string
+          enum: [stockout, understaffed, overcrowded, underperforming]
+        severity:
+          type: string
+          enum: [critical, warning, info]
+        messageEn: { type: string }
+        messageHi: { type: string }
+        createdAt: { type: string, format: date-time }
+        status:
+          type: string
+          enum: [open, acknowledged, resolved]
+
+    GenerateAlertsInput:
+      type: object
+      properties:
+        facilityId: { type: ["integer", "null"] }
+
+    AlertUpdate:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [open, acknowledged, resolved]
+
+    RedistributionSuggestion:
+      type: object
+      required:
+        [
+          id,
+          sourceFacilityId,
+          sourceFacilityName,
+          destFacilityId,
+          destFacilityName,
+          medicineId,
+          medicineName,
+          unit,
+          qty,
+          reasonEn,
+          reasonHi,
+          confidence,
+          estimatedDaysSaved,
+          status,
+          createdAt,
+        ]
+      properties:
+        id: { type: integer }
+        sourceFacilityId: { type: integer }
+        sourceFacilityName: { type: string }
+        destFacilityId: { type: integer }
+        destFacilityName: { type: string }
+        medicineId: { type: integer }
+        medicineName: { type: string }
+        unit: { type: string }
+        qty: { type: integer }
+        reasonEn: { type: string }
+        reasonHi: { type: string }
+        confidence: { type: number }
+        estimatedDaysSaved: { type: number }
+        status:
+          type: string
+          enum: [suggested, approved, dismissed, in_transit]
+        createdAt: { type: string, format: date-time }
+
+    RedistributionSuggestionUpdate:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [suggested, approved, dismissed, in_transit]
