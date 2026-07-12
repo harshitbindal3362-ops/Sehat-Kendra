@@ -40,7 +40,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-[100dvh] flex flex-col md:flex-row bg-background">
       {/* Mobile Header */}
-      <header className="md:hidden flex items-center justify-between p-4 bg-primary text-primary-foreground">
+      <header className="md:hidden fixed top-0 inset-x-0 z-40 flex items-center justify-between p-4 bg-primary text-primary-foreground">
         <div className="font-bold text-lg">{t('SehatKendra')}</div>
         <div className="flex items-center gap-2">
           <button onClick={() => setLanguage(isHi ? 'en' : 'hi')} className="p-2 bg-primary-foreground/10 rounded-full">
@@ -90,14 +90,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col h-[calc(100dvh-64px)] md:h-[100dvh] overflow-hidden">
+      <main className="flex-1 flex flex-col pt-16 pb-20 md:pt-0 md:pb-0 md:h-[100dvh] md:overflow-hidden">
         <div className="flex-1 overflow-y-auto p-4 md:p-8">
           {children}
         </div>
       </main>
 
       {/* Mobile Bottom Nav */}
-      <nav className="md:hidden flex items-center justify-around bg-card border-t border-border p-2 pb-safe">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 flex items-center justify-around bg-card border-t border-border p-2 pb-safe">
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = location.startsWith(item.path);
