@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "F32BWzUfWhcrU7w8f03a3"
+uri = "file://attached_assets/sehat-kendra-mobile-qr.png"
+type = "image"
+title = "Scan to open SehatKendra on your phone"
